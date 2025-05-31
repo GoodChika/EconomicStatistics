@@ -1,43 +1,42 @@
 using EconomicStatistics.Models;
 using EconomicStatistics.Services;
-using LiveCharts;
-using LiveCharts.Wpf;
-using System.Collections.Generic;
-using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Linq;
+using System.Collections.Generic;
 
 namespace EconomicStatistics.Views
 {
     public partial class PopulationView : UserControl
     {
-        private readonly PopulationService _service;
-
-        public List<string> Years { get; set; }
-        public ChartValues<long> PopulationValues { get; set; }
-        public ChartValues<decimal> GrowthValues { get; set; }
+        private readonly PopulationService _service = new PopulationService();
 
         public PopulationView()
         {
             InitializeComponent();
-            _service = new PopulationService();
-            LoadData();
-            DataContext = this;
+            Loaded += (s, e) => InitializeData();
         }
 
-        private void LoadData()
+        private void InitializeData()
         {
             var data = _service.GetData();
             DataGrid.ItemsSource = data;
 
-            // Prepare data for charts
-            Years = data.Select(d => d.Year.ToString()).ToList();
-            PopulationValues = new ChartValues<long>(data.Select(d => d.TotalPopulation));
-            GrowthValues = new ChartValues<decimal>(data.Select(d => d.GrowthPercent));
+            var (maxGrowth, minGrowth) = _service.GetExtremes();
+            MaxGrowthText.Text = $"{maxGrowth:N2}%";
+            MinGrowthText.Text = $"{minGrowth:N2}%";
 
-            // Get extremes
-            var extremes = _service.GetExtremes();
-            MaxGrowth.Text = $"{extremes.maxGrowth:N2}%";
-            MinGrowth.Text = $"{extremes.minGrowth:N2}%";
+            if (data != null)
+            {
+                DrawPopulationChart(data);
+            }
+        }
+
+        private void DrawPopulationChart(List<PopulationData> data)
+        {
+            // Реализация метода рисования графика
         }
     }
-}   
+}

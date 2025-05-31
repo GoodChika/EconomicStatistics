@@ -2,65 +2,59 @@ using EconomicStatistics.Models;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
+using System.Text.Json;
 
 namespace EconomicStatistics.Services
 {
     public class PopulationService
     {
-        private List<PopulationData> _data;
+        private List<PopulationData>? _data;
 
         public PopulationService()
         {
-            LoadData();
-            CalculateGrowthPercents();
+            _data = LoadData();
+            if (_data != null && _data.Count > 1)
+            {
+                CalculateGrowthPercents();
+            }
         }
 
-        private void LoadData()
+        private List<PopulationData>? LoadData()
         {
-            var filePath = Path.Combine(Directory.GetCurrentDirectory(), "Data", "population.json");
-            var json = File.ReadAllText(filePath);
-            _data = JsonConvert.DeserializeObject<List<PopulationData>>(json);
+            try
+            {
+                var filePath = Path.Combine(Directory.GetCurrentDirectory(), "Data", "population.json");
+                var json = File.ReadAllText(filePath);
+                return JsonSerializer.Deserialize<List<PopulationData>>(json);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private void CalculateGrowthPercents()
         {
+            if (_data == null) return;
+
             for (int i = 1; i < _data.Count; i++)
             {
-                _data[i].GrowthPercent = ((decimal)(_data[i].TotalPopulation - _data[i - 1].TotalPopulation) / _data[i - 1].TotalPopulation) * 100;
+                _data[i].GrowthPercent = ((_data[i].TotalPopulation - _data[i - 1].TotalPopulation) /
+                                       (decimal)_data[i - 1].TotalPopulation) * 100;
             }
         }
 
-        public List<PopulationData> GetData() => _data;
+        public List<PopulationData> GetData() => _data ?? new List<PopulationData>();
 
         public (decimal maxGrowth, decimal minGrowth) GetExtremes()
         {
-            var maxGrowth = _data.Max(d => d.GrowthPercent);
-            var minGrowth = _data.Min(d => d.GrowthPercent);
-            return (maxGrowth, minGrowth);
-        }
+            if (_data == null || !_data.Any())
+                return (0, 0);
 
-        public List<PopulationData> Predict(int years, int windowSize)
-        {
-            var predictedData = new List<PopulationData>();
-            var lastData = _data.Last();
-
-            for (int i = 1; i <= years; i++)
-            {
-                var window = _data.Skip(_data.Count - windowSize).Select(d => (decimal)d.TotalPopulation).ToList();
-                var newPopulation = (long)window.Average();
-
-                predictedData.Add(new PopulationData
-                {
-                    Year = lastData.Year + i,
-                    TotalPopulation = newPopulation,
-                    GrowthPercent = ((decimal)(newPopulation - lastData.TotalPopulation) / lastData.TotalPopulation) * 100
-                });
-
-                lastData = predictedData.Last();
-            }
-
-            return predictedData;
+            return (
+                _data.Max(d => d.GrowthPercent),
+                _data.Min(d => d.GrowthPercent)
+            );
         }
     }
 }
